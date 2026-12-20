@@ -17,6 +17,7 @@ General:
   ShowImageLocation: true
   ImageLocationFormat: 'City,Country'
   UnitSystem: metric
+  WeatherLatLong: '${WEATHER_LATLONG:-50.26,19.02}'
   ImageZoom: true
   Layout: splitview
   AuthenticationSecret: "${SECRET}"

@@ -100,7 +100,7 @@ builder.Services.AddSingleton<IClientSettings>(srv => srv.GetRequiredService<IGe
 builder.Services.AddSingleton<IServerBehaviorSettings>(srv => srv.GetRequiredService<IGeneralSettings>());
 
 // Register services
-builder.Services.AddSingleton<IWeatherService, OpenWeatherMapService>();
+builder.Services.AddSingleton<IWeatherService, FamilyWeatherService>();
 builder.Services.AddSingleton<ICalendarService, IcalCalendarService>();
 builder.Services.AddSingleton<ImmichFrame.WebApi.Services.RemoteHub>();
 builder.Services.AddSingleton<IAssetAccountTracker, BloomFilterAssetAccountTracker>();
