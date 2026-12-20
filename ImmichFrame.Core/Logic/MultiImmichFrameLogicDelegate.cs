@@ -46,6 +46,30 @@ public class MultiImmichFrameLogicDelegate : IImmichFrameLogic, IDisposable
     public Task<AssetResponse> GetAssetOwnerAvatar(Guid assetId)
         => _accountSelectionStrategy.ForAsset(assetId, logic => logic.GetAssetOwnerAvatar(assetId));
 
+    public Task SetFavorite(Guid assetId, bool favorite)
+        => _accountSelectionStrategy.ForAsset(assetId, logic => logic.SetFavorite(assetId, favorite));
+
+    public async Task<IEnumerable<PersonResponseDto>> GetPeople()
+    {
+        var all = new List<PersonResponseDto>();
+        foreach (var logic in _accountToDelegate.Values)
+        {
+            try { all.AddRange(await logic.GetPeople()); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Could not load people for an account"); }
+        }
+        return all.GroupBy(p => p.Name).Select(g => g.First());
+    }
+
+    public async Task<AssetResponse> GetPersonThumbnail(Guid personId)
+    {
+        foreach (var logic in _accountToDelegate.Values)
+        {
+            try { return await logic.GetPersonThumbnail(personId); }
+            catch (ApiException) { }
+        }
+        throw new ImmichFrame.Core.Exceptions.AssetNotFoundException($"Person '{personId}' was not found");
+    }
+
 
     public Task<IEnumerable<AlbumResponseDto>> GetAlbumInfoById(Guid assetId)
         => _accountSelectionStrategy.ForAsset(assetId, logic => logic.GetAlbumInfoById(assetId));

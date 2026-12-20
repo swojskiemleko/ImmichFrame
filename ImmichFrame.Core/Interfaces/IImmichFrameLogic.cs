@@ -12,6 +12,9 @@ namespace ImmichFrame.Core.Interfaces
         public Task<IEnumerable<AssetFaceResponseDto>> GetAssetFacesById(Guid assetId);
         public Task<UserResponseDto> GetAssetOwner(Guid assetId);
         public Task<AssetResponse> GetAssetOwnerAvatar(Guid assetId);
+        public Task SetFavorite(Guid assetId, bool favorite);
+        public Task<IEnumerable<PersonResponseDto>> GetPeople();
+        public Task<AssetResponse> GetPersonThumbnail(Guid personId);
         public Task<IEnumerable<AlbumResponseDto>> GetAlbumInfoById(Guid assetId);
         public Task<AssetResponse> GetAsset(Guid id, AssetTypeEnum? assetType = null, string? rangeHeader = null);
         public Task<long> GetTotalAssets();

@@ -90,6 +90,31 @@ public class PooledImmichFrameLogic : IAccountImmichFrameLogic, IDisposable
     public async Task<UserResponseDto> GetAssetOwner(Guid assetId)
         => await _immichApi.GetUserAsync(await GetOwnerId(assetId));
 
+    public async Task SetFavorite(Guid assetId, bool favorite)
+        => await _immichApi.UpdateAssetAsync(assetId, new UpdateAssetDto { IsFavorite = favorite });
+
+    public async Task<IEnumerable<PersonResponseDto>> GetPeople()
+    {
+        var response = await _immichApi.GetAllPeopleAsync(closestAssetId: null, closestPersonId: null, isFavorite: null, isHidden: null, name: null, page: null, sharedById: null, sharedWithId: null, size: 1000, withHidden: false);
+        return response.People.Where(p => !string.IsNullOrWhiteSpace(p.Name));
+    }
+
+    public async Task<AssetResponse> GetPersonThumbnail(Guid personId)
+    {
+        var file = await _immichApi.GetPersonThumbnailAsync(personId);
+        var contentType = file.Headers.TryGetValue("Content-Type", out var values) ? values.FirstOrDefault() ?? "image/jpeg" : "image/jpeg";
+        return new AssetResponse
+        {
+            FileName = "person",
+            ContentType = contentType,
+            FileStream = file.Stream,
+            ContentRange = null,
+            IsPartial = false,
+            Owner = file,
+            ContentLength = null
+        };
+    }
+
     public async Task<AssetResponse> GetAssetOwnerAvatar(Guid assetId)
     {
         var file = await _immichApi.GetProfileImageAsync(await GetOwnerId(assetId));

@@ -13,6 +13,7 @@
 	import Clock from '../elements/clock.svelte';
 	import FamilyOverlay from '../elements/family/family-overlay.svelte';
 	import FamilyControls from '../elements/family/family-controls.svelte';
+	import RemoteAgent from '../elements/family/remote-agent.svelte';
 	import '@fontsource-variable/figtree';
 	import Appointments from '../elements/appointments.svelte';
 	import LoadingElement from '../elements/LoadingElement.svelte';
@@ -556,6 +557,28 @@
 		{/if}
 
 		<Appointments />
+
+		<RemoteAgent
+			assetId={displayingAssets[0]?.id}
+			paused={progressBarStatus == ProgressBarStatus.Paused}
+			next={async () => {
+				await handleDone(false, true);
+			}}
+			back={async () => {
+				await handleDone(true, true);
+			}}
+			pause={async () => {
+				if (progressBarStatus == ProgressBarStatus.Paused) {
+					userPaused = false;
+					await assetComponent?.play?.();
+					await progressBar.play();
+				} else {
+					userPaused = true;
+					await assetComponent?.pause?.();
+					await progressBar.pause();
+				}
+			}}
+		/>
 
 		{#if family}
 		<FamilyControls
