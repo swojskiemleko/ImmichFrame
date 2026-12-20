@@ -75,6 +75,37 @@ public class PooledImmichFrameLogic : IAccountImmichFrameLogic, IDisposable
 
     public async Task<IEnumerable<AssetFaceResponseDto>> GetAssetFacesById(Guid assetId) => await _immichApi.GetFacesAsync(assetId);
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, Guid> _assetOwners = new();
+
+    private async Task<Guid> GetOwnerId(Guid assetId)
+    {
+        if (_assetOwners.TryGetValue(assetId, out var cached)) return cached;
+        var info = await _immichApi.GetAssetInfoAsync(assetId, null, null)
+            ?? throw new AssetNotFoundException($"Assetinfo for asset '{assetId}' was not found!");
+        var ownerId = Guid.Parse(info.OwnerId.ToString());
+        _assetOwners[assetId] = ownerId;
+        return ownerId;
+    }
+
+    public async Task<UserResponseDto> GetAssetOwner(Guid assetId)
+        => await _immichApi.GetUserAsync(await GetOwnerId(assetId));
+
+    public async Task<AssetResponse> GetAssetOwnerAvatar(Guid assetId)
+    {
+        var file = await _immichApi.GetProfileImageAsync(await GetOwnerId(assetId));
+        var contentType = file.Headers.TryGetValue("Content-Type", out var values) ? values.FirstOrDefault() ?? "image/jpeg" : "image/jpeg";
+        return new AssetResponse
+        {
+            FileName = "avatar",
+            ContentType = contentType,
+            FileStream = file.Stream,
+            ContentRange = null,
+            IsPartial = false,
+            Owner = file,
+            ContentLength = null
+        };
+    }
+
     public async Task<IEnumerable<AlbumResponseDto>> GetAlbumInfoById(Guid assetId) => await _immichApi.GetAllAlbumsAsync(assetId, null, null, null, null);
 
     public async Task<long> GetTotalAssets() => await _pool.GetAssetCount();

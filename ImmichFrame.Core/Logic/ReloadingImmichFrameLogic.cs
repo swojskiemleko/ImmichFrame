@@ -79,6 +79,10 @@ public class ReloadingImmichFrameLogic : IImmichFrameLogic, IDisposable
 
     public Task<IEnumerable<AssetFaceResponseDto>> GetAssetFacesById(Guid assetId) => _inner.GetAssetFacesById(assetId);
 
+    public Task<UserResponseDto> GetAssetOwner(Guid assetId) => _inner.GetAssetOwner(assetId);
+
+    public Task<AssetResponse> GetAssetOwnerAvatar(Guid assetId) => _inner.GetAssetOwnerAvatar(assetId);
+
     public Task<IEnumerable<AlbumResponseDto>> GetAlbumInfoById(Guid assetId) => _inner.GetAlbumInfoById(assetId);
 
     public Task<AssetResponse> GetAsset(Guid assetId, AssetTypeEnum? assetType = null, string? rangeHeader = null)

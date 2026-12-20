@@ -60,6 +60,43 @@ namespace ImmichFrame.WebApi.Controllers
             return await _logic.GetAssetFacesById(id);
         }
 
+        public class AssetOwnerResponse
+        {
+            public required string Name { get; set; }
+            public bool HasAvatar { get; set; }
+        }
+
+        [HttpGet("{id}/Owner", Name = "GetAssetOwner")]
+        public async Task<AssetOwnerResponse> GetAssetOwner(Guid id, string clientIdentifier = "")
+        {
+            var user = await _logic.GetAssetOwner(id);
+            return new AssetOwnerResponse
+            {
+                Name = user.Name,
+                HasAvatar = !string.IsNullOrEmpty(user.ProfileImagePath)
+            };
+        }
+
+        [HttpGet("{id}/OwnerAvatar", Name = "GetAssetOwnerAvatar")]
+        [Produces("image/jpeg", "image/png", "image/webp")]
+        [ProducesResponseType(typeof(FileStreamResult), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetAssetOwnerAvatar(Guid id, string clientIdentifier = "")
+        {
+            AssetResponse avatar;
+            try
+            {
+                avatar = await _logic.GetAssetOwnerAvatar(id);
+            }
+            catch (ApiException)
+            {
+                return NotFound();
+            }
+            if (avatar.Owner != null)
+                HttpContext.Response.RegisterForDispose(avatar.Owner);
+            Response.Headers["Cache-Control"] = "public, max-age=86400";
+            return File(avatar.FileStream, avatar.ContentType);
+        }
+
         [HttpGet("{id}/AlbumInfo", Name = "GetAlbumInfo")]
         public async Task<List<AlbumResponseDto>> GetAlbumInfo(Guid id, string clientIdentifier = "")
         {

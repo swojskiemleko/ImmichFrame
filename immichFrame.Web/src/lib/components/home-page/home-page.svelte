@@ -11,6 +11,9 @@
 	import { applyBaseFontSize, applyFrameColors } from '$lib/hooks/useTheme';
 	import ErrorElement from '../elements/error-element.svelte';
 	import Clock from '../elements/clock.svelte';
+	import FamilyOverlay from '../elements/family/family-overlay.svelte';
+	import FamilyControls from '../elements/family/family-controls.svelte';
+	import '@fontsource-variable/figtree';
 	import Appointments from '../elements/appointments.svelte';
 	import LoadingElement from '../elements/LoadingElement.svelte';
 	import { page } from '$app/state';
@@ -74,6 +77,7 @@
 	let refreshInterval: number;
 
 	let cursorVisible = $state(true);
+	const family = $derived($configStore.style === 'family');
 
 	const authsecret = page.url.searchParams.get('authsecret');
 
@@ -489,13 +493,13 @@
 	{:else if displayingAssets}
 		<div class="absolute h-screen w-screen">
 			<AssetComponent
-				showLocation={$configStore.showImageLocation}
+				showLocation={!family && $configStore.showImageLocation}
 				interval={currentDuration}
-				showPhotoDate={$configStore.showPhotoDate}
-				showImageDesc={$configStore.showImageDesc}
-				showPeopleDesc={$configStore.showPeopleDesc}
-				showTagsDesc={$configStore.showTagsDesc}
-				showAlbumName={$configStore.showAlbumName}
+				showPhotoDate={!family && $configStore.showPhotoDate}
+				showImageDesc={!family && $configStore.showImageDesc}
+				showPeopleDesc={!family && $configStore.showPeopleDesc}
+				showTagsDesc={!family && $configStore.showTagsDesc}
+				showAlbumName={!family && $configStore.showAlbumName}
 				{...assetsState}
 				imageFill={$configStore.imageFill}
 				imageZoom={$configStore.imageZoom}
@@ -544,12 +548,53 @@
 			/>
 		</div>
 
-		{#if $configStore.showClock}
+		{#if family}
+			<FamilyOverlay asset={displayingAssets[0]} />
+		{:else if $configStore.showClock}
 			<Clock />
 		{/if}
 
 		<Appointments />
 
+		{#if family}
+		<FamilyControls
+			next={async () => {
+				await handleDone(false, true);
+				infoVisible = false;
+			}}
+			back={async () => {
+				await handleDone(true, true);
+				infoVisible = false;
+			}}
+			pause={async () => {
+				infoVisible = false;
+				if (progressBarStatus == ProgressBarStatus.Paused) {
+					userPaused = false;
+					await assetComponent?.play?.();
+					await progressBar.play();
+				} else {
+					userPaused = true;
+					await assetComponent?.pause?.();
+					await progressBar.pause();
+				}
+			}}
+			showInfo={async () => {
+				if (infoVisible) {
+					infoVisible = false;
+					userPaused = false;
+					await assetComponent?.play?.();
+					await progressBar.play();
+				} else {
+					infoVisible = true;
+					userPaused = true;
+					await assetComponent?.pause?.();
+					await progressBar.pause();
+				}
+			}}
+			status={progressBarStatus}
+			{infoVisible}
+		/>
+		{:else}
 		<OverlayControls
 			next={async () => {
 				await handleDone(false, true);
@@ -588,11 +633,12 @@
 			bind:infoVisible
 			overlayVisible={cursorVisible}
 		/>
+		{/if}
 
 		<ProgressBar
 			autoplay
 			duration={currentDuration}
-			hidden={!$configStore.showProgressBar}
+			hidden={family || !$configStore.showProgressBar}
 			location={ProgressBarLocation.Bottom}
 			bind:this={progressBar}
 			bind:status={progressBarStatus}

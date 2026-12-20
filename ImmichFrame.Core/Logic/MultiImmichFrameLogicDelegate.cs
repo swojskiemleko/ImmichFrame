@@ -40,6 +40,12 @@ public class MultiImmichFrameLogicDelegate : IImmichFrameLogic, IDisposable
     public Task<IEnumerable<AssetFaceResponseDto>> GetAssetFacesById(Guid assetId)
         => _accountSelectionStrategy.ForAsset(assetId, async logic => await logic.GetAssetFacesById(assetId));
 
+    public Task<UserResponseDto> GetAssetOwner(Guid assetId)
+        => _accountSelectionStrategy.ForAsset(assetId, logic => logic.GetAssetOwner(assetId));
+
+    public Task<AssetResponse> GetAssetOwnerAvatar(Guid assetId)
+        => _accountSelectionStrategy.ForAsset(assetId, logic => logic.GetAssetOwnerAvatar(assetId));
+
 
     public Task<IEnumerable<AlbumResponseDto>> GetAlbumInfoById(Guid assetId)
         => _accountSelectionStrategy.ForAsset(assetId, logic => logic.GetAlbumInfoById(assetId));
