@@ -1,0 +1,42 @@
+# Family frame server, built straight from the fork on GitHub.
+name: immich
+services:
+  immichframe:
+    container_name: immichframe
+    build:
+      context: https://github.com/swojskiemleko/ImmichFrame.git#main
+      args:
+        TARGETARCH: arm64
+        VERSION: 1.0.0.0
+    image: ramka-immichframe:latest
+    restart: unless-stopped
+    volumes:
+      - ./immichframe-config:/app/Config:ro
+      - ./immichframe-data:/app/Data
+    environment:
+      TZ: Europe/Warsaw
+      IMMICHFRAME_CONFIG_SOURCE: file
+      IMMICHFRAME_DATA_PATH: /app/Data
+
+  caddy:
+    container_name: caddy
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    env_file:
+      - hosts.env
+
+volumes:
+  caddy-data:
+  caddy-config:
+
+networks:
+  default:
+    name: immich_default
+    external: true

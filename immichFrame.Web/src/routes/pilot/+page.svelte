@@ -3,7 +3,13 @@
 	import * as api from '$lib/index';
 	import { onMount } from 'svelte';
 	import { genitive, lata } from '$lib/components/elements/family/polish';
+	import { page } from '$app/state';
+	import { authSecretStore } from '$lib/stores/persist.store';
+	import { get } from 'svelte/store';
 
+	// The link sent to the family carries ?authsecret=…; remember it like the frame does.
+	const linkSecret = page.url.searchParams.get('authsecret');
+	if (linkSecret && linkSecret !== get(authSecretStore)) authSecretStore.set(linkSecret);
 	api.init();
 
 	type Frame = {

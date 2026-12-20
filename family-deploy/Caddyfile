@@ -1,0 +1,12 @@
+# Free HTTPS certificates from Let's Encrypt for the sslip.io host names.
+{$FRAME_HOST} {
+	encode gzip
+	reverse_proxy immichframe:8080
+}
+
+{$IMMICH_HOST} {
+	request_body {
+		max_size 50GB
+	}
+	reverse_proxy immich-server:2283
+}

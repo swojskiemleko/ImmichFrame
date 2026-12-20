@@ -66,7 +66,7 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
 
     // Intercept video streaming requests to add Authorization header
-    if (url.pathname.match(/^\/api\/Asset\/[^/]+\/Asset$/)) {
+    if (url.pathname.match(/^\/api\/Asset\/[^/]+\/(Asset|OwnerAvatar)$/) || url.pathname.match(/^\/api\/Remote\/People\/[^/]+\/Thumbnail$/)) {
         event.respondWith(
             (async () => {
                 const secret = await getAuthSecret();
