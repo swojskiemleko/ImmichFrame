@@ -46,3 +46,23 @@ export function temperature(value: number | null | undefined): string {
 	const rounded = Math.round(value);
 	return `${rounded < 0 ? '−' : ''}${Math.abs(rounded)}°`;
 }
+
+/** "lat" / "lata" for a number of years (2–4 → lata, except 12–14). */
+export function lata(n: number): string {
+	const d = n % 10;
+	const t = n % 100;
+	return d >= 2 && d <= 4 && (t < 12 || t > 14) ? 'lata' : 'lat';
+}
+
+/** "rok temu", "3 lata temu", "5 lat temu". */
+export function yearsAgo(n: number): string {
+	if (n <= 0) return 'w tym roku';
+	if (n === 1) return 'rok temu';
+	return `${n} ${lata(n)} temu`;
+}
+
+/** Age with the right word: "1 rok", "27 lat", "63 lata". */
+export function age(n: number): string {
+	if (n === 1) return '1 rok';
+	return `${n} ${lata(n)}`;
+}

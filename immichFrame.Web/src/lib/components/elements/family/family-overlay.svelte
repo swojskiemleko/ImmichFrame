@@ -6,7 +6,8 @@
 	import { thumbHashToAverageRGBA } from 'thumbhash';
 	import { configStore } from '$lib/stores/config.store';
 	import { clientIdentifierStore } from '$lib/stores/persist.store';
-	import { genitive, monthYear, temperature } from './polish';
+	import { genitive, monthYear, temperature, yearsAgo, age } from './polish';
+	import '@fontsource/young-serif';
 
 	interface Props {
 		asset: api.AssetResponseDto | undefined;
@@ -22,6 +23,58 @@
 	let owner = $state<Owner | null>(null);
 	let placeVisible = $state(true);
 	let placeTimer: number | undefined;
+
+	// ?familyPreview=memory|birthday shows the special screens without real data (for testing).
+	const preview = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('familyPreview') : null;
+
+	const photoDate = $derived.by(() => {
+		const raw = asset?.exifInfo?.dateTimeOriginal ?? asset?.localDateTime;
+		return raw ? new Date(raw) : null;
+	});
+
+	// Memories come from the server with a description like "3 years ago".
+	const memoryYears = $derived.by(() => {
+		if (preview === 'memory') return 3;
+		const desc = asset?.exifInfo?.description ?? '';
+		if (!/^\d+ years? ago$/.test(desc) || !photoDate) return null;
+		return now.getFullYear() - photoDate.getFullYear();
+	});
+
+	type Celebrant = { name: string; age: number | null };
+	const celebrant = $derived.by((): Celebrant | null => {
+		if (preview === 'birthday') return { name: 'Ola', age: 27 };
+		for (const person of asset?.people ?? []) {
+			if (!person.birthDate || !person.name) continue;
+			const born = new Date(person.birthDate);
+			if (born.getDate() === now.getDate() && born.getMonth() === now.getMonth()) {
+				return { name: person.name, age: now.getFullYear() - born.getFullYear() };
+			}
+		}
+		return null;
+	});
+
+	// Title card: 6 s when a memory starts, 10 s on each birthday photo.
+	let cardVisible = $state(false);
+	let cardTimer: number | undefined;
+	let lastMemoryKey = '';
+	$effect(() => {
+		const id = asset?.id;
+		const years = memoryYears;
+		const bday = celebrant;
+		clearTimeout(cardTimer);
+		if (!id) return;
+		if (bday) {
+			cardVisible = true;
+			cardTimer = window.setTimeout(() => (cardVisible = false), 10000);
+		} else if (years !== null && `${years}` !== lastMemoryKey) {
+			lastMemoryKey = `${years}`;
+			cardVisible = true;
+			cardTimer = window.setTimeout(() => (cardVisible = false), 6000);
+		} else {
+			if (years === null) lastMemoryKey = '';
+			cardVisible = false;
+		}
+	});
 
 	const dateText = $derived(format(now, 'EEEE, d MMMM', { locale: pl }));
 	const timeText = $derived(format(now, 'HH:mm'));
@@ -103,11 +156,26 @@
 			clearInterval(tick);
 			clearInterval(weatherTick);
 			clearTimeout(placeTimer);
+			clearTimeout(cardTimer);
 		};
 	});
 </script>
 
 <div class="family-shade" style="--shade: {shade}" aria-hidden="true"></div>
+
+<div class="family-card" class:hidden-soft={!cardVisible} aria-hidden={!cardVisible}>
+	{#if celebrant}
+		<span class="card-lead">Dziś urodziny</span>
+		<span class="card-title">{genitive(celebrant.name)}</span>
+		{#if celebrant.age !== null && celebrant.age > 0 && celebrant.age < 120}
+			<span class="card-line">Kończy {age(celebrant.age)}.</span>
+		{/if}
+		<span class="card-line">Zadzwońcie do {genitive(celebrant.name)}!</span>
+	{:else if memoryYears !== null}
+		<span class="card-title">{yearsAgo(memoryYears)}</span>
+		{#if where}<span class="card-line">{where}</span>{/if}
+	{/if}
+</div>
 
 {#if $configStore.showWeatherDescription !== false && weather}
 	<div class="family-weather">
@@ -128,8 +196,12 @@
 {#if asset && owner}
 	<div class="family-from">
 		<div class="family-from-text">
-			<span class="family-from-name">od {genitive(owner.name)}</span>
-			{#if where}
+			<span class="family-from-name"
+				>{memoryYears !== null ? `${yearsAgo(memoryYears)} · ` : ''}od {genitive(owner.name)}</span
+			>
+			{#if celebrant}
+				<span class="family-from-where">Dziś urodziny {genitive(celebrant.name)}</span>
+			{:else if where}
 				<span class="family-from-where" class:hidden-soft={!placeVisible}>{where}</span>
 			{/if}
 		</div>
@@ -221,6 +293,39 @@
 		line-height: 1.2;
 		transition: opacity 1.2s cubic-bezier(0.22, 1, 0.36, 1);
 	}
+	.family-card {
+		position: fixed;
+		inset: 0;
+		z-index: 8;
+		pointer-events: none;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 1.6vh;
+		padding-left: 6vw;
+		color: #faf3e8;
+		font-family: 'Figtree Variable', 'Overpass', sans-serif;
+		background: linear-gradient(90deg, rgb(20 15 11 / 0.88) 0%, rgb(20 15 11 / 0.7) 38%, rgb(20 15 11 / 0) 68%);
+		transition: opacity 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.card-lead {
+		font-size: 6vh;
+		font-weight: 600;
+		color: #f1e2cc;
+	}
+	.card-title {
+		font-family: 'Young Serif', serif;
+		font-size: 17vh;
+		line-height: 1;
+		letter-spacing: -0.01em;
+		max-width: 60vw;
+	}
+	.card-line {
+		font-size: 6vh;
+		font-weight: 500;
+		line-height: 1.2;
+		max-width: 55vw;
+	}
 	.hidden-soft {
 		opacity: 0;
 	}
@@ -244,7 +349,8 @@
 		background: #5b4a3c;
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.family-from-where {
+		.family-from-where,
+		.family-card {
 			transition: none;
 		}
 	}

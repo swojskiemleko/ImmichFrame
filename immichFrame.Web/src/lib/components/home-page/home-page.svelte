@@ -501,6 +501,7 @@
 				showTagsDesc={!family && $configStore.showTagsDesc}
 				showAlbumName={!family && $configStore.showAlbumName}
 				{...assetsState}
+				hasBday={!family && assetsState.hasBday}
 				imageFill={$configStore.imageFill}
 				imageZoom={$configStore.imageZoom}
 				imagePan={$configStore.imagePan}
