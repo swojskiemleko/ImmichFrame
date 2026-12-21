@@ -30,6 +30,7 @@
 		imagePan?: boolean;
 		showInfo: boolean;
 		playAudio?: boolean;
+		smartFit?: boolean;
 		onVideoWaiting?: () => void;
 		onVideoPlaying?: () => void;
 		onAssetError?: () => void;
@@ -53,6 +54,7 @@
 		imagePan = false,
 		showInfo = $bindable(false),
 		playAudio = false,
+		smartFit = false,
 		onVideoWaiting = () => {},
 		onVideoPlaying = () => {},
 		onAssetError = () => {}
@@ -106,7 +108,7 @@
 				<div class="grid grid-cols-2">
 					<div
 						id="image_portrait_1"
-						class="relative grid border-r-2 border-frame-primary h-dvh-safe"
+						class="relative grid h-dvh-safe {smartFit ? 'border-r border-black' : 'border-r-2 border-frame-primary'}"
 					>
 						<Asset
 							asset={assets[0]}
@@ -122,6 +124,7 @@
 							{imagePan}
 							{split}
 							{playAudio}
+							{smartFit}
 							{onVideoWaiting}
 							{onVideoPlaying}
 							{onAssetError}
@@ -131,7 +134,7 @@
 					</div>
 					<div
 						id="image_portrait_2"
-						class="relative grid border-l-2 border-frame-primary h-dvh-safe"
+						class="relative grid h-dvh-safe {smartFit ? 'border-l border-black' : 'border-l-2 border-frame-primary'}"
 					>
 						<Asset
 							asset={assets[1]}
@@ -147,6 +150,7 @@
 							{imagePan}
 							{split}
 							{playAudio}
+							{smartFit}
 							{onVideoWaiting}
 							{onVideoPlaying}
 							{onAssetError}
@@ -171,6 +175,7 @@
 						{imagePan}
 						{split}
 						{playAudio}
+						{smartFit}
 						{onVideoWaiting}
 						{onVideoPlaying}
 						{onAssetError}

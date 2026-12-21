@@ -31,6 +31,7 @@
 		split: boolean;
 		showInfo: boolean;
 		playAudio: boolean;
+		smartFit?: boolean;
 		onVideoWaiting?: () => void;
 		onVideoPlaying?: () => void;
 		onAssetError?: () => void;
@@ -51,6 +52,7 @@
 		split,
 		showInfo = $bindable(false),
 		playAudio,
+		smartFit = false,
 		onVideoWaiting = () => {},
 		onVideoPlaying = () => {},
 		onAssetError = () => {}
@@ -181,6 +183,85 @@
 
 	let scaleValues = $derived(getScaleValues());
 
+	// Smart fit (family style): fill the screen and keep faces in frame. Photos whose shape is
+	// too different from the screen (single portraits, panoramas) are shown whole on a blurred
+	// copy of themselves instead of black bars.
+	let boxW = $state(0);
+	let boxH = $state(0);
+	let natW = $state(0);
+	let natH = $state(0);
+	let bgCanvas = $state<HTMLCanvasElement | null>(null);
+	let imgElement = $state<HTMLImageElement | null>(null);
+
+	const exifSize = $derived.by(() => {
+		const exif = asset[1].exifInfo;
+		let w = exif?.exifImageWidth ?? 0;
+		let h = exif?.exifImageHeight ?? 0;
+		if ([5, 6, 7, 8].includes(Number(exif?.orientation ?? 0))) [w, h] = [h, w];
+		return { w, h };
+	});
+
+	const fit = $derived.by(() => {
+		const w = natW || exifSize.w;
+		const h = natH || exifSize.h;
+		if (!smartFit || !w || !h || !boxW || !boxH) return { cover: smartFit, x: 50, y: 50 };
+		const s = Math.max(boxW / w, boxH / h);
+		const dispW = w * s;
+		const dispH = h * s;
+		const visible = (boxW * boxH) / (dispW * dispH);
+		if (visible < 0.6) return { cover: false, x: 50, y: 50 };
+
+		// Focus on the box around all detected faces; without faces aim a bit above the middle.
+		let cx = 0.5;
+		let cy = 0.4;
+		const faces = (asset[2] ?? [])
+			.filter((f) => f.imageWidth && f.imageHeight)
+			.map((f) => ({
+				x1: (f.boundingBoxX1 ?? 0) / f.imageWidth!,
+				x2: (f.boundingBoxX2 ?? 0) / f.imageWidth!,
+				y1: (f.boundingBoxY1 ?? 0) / f.imageHeight!,
+				y2: (f.boundingBoxY2 ?? 0) / f.imageHeight!
+			}));
+		if (faces.length) {
+			const x1 = Math.min(...faces.map((f) => f.x1));
+			const x2 = Math.max(...faces.map((f) => f.x2));
+			const y1 = Math.min(...faces.map((f) => f.y1));
+			const y2 = Math.max(...faces.map((f) => f.y2));
+			cx = (x1 + x2) / 2;
+			cy = (y1 + y2) / 2;
+		}
+		const overX = dispW - boxW;
+		const overY = dispH - boxH;
+		const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v));
+		const offX = clamp(cx * dispW - boxW / 2, overX);
+		const offY = clamp(cy * dispH - boxH * 0.42, overY);
+		return {
+			cover: true,
+			x: overX > 1 ? (offX / overX) * 100 : 50,
+			y: overY > 1 ? (offY / overY) * 100 : 50
+		};
+	});
+
+	function drawBackground() {
+		const img = imgElement;
+		const canvas = bgCanvas;
+		if (!img || !canvas || !img.naturalWidth) return;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return;
+		const cw = canvas.width;
+		const ch = canvas.height;
+		const s = Math.max(cw / img.naturalWidth, ch / img.naturalHeight);
+		const w = img.naturalWidth * s;
+		const h = img.naturalHeight * s;
+		ctx.drawImage(img, (cw - w) / 2, (ch - h) / 2, w, h);
+		ctx.fillStyle = 'rgba(0,0,0,0.25)';
+		ctx.fillRect(0, 0, cw, ch);
+	}
+
+	$effect(() => {
+		if (smartFit && !fit.cover && bgCanvas && natW) drawBackground();
+	});
+
 	export const pause = async () => {
 		if (!asset) return;
 		if (isVideo && videoElement) {
@@ -204,6 +285,38 @@
 	<ImageOverlay asset={asset[1]} albums={asset[3]} />
 {/if}
 
+{#if smartFit && !isVideo}
+	<div
+		class="immichframe_image absolute inset-0 overflow-hidden bg-black"
+		bind:clientWidth={boxW}
+		bind:clientHeight={boxH}
+	>
+		{#if !fit.cover}
+			<canvas
+				bind:this={bgCanvas}
+				width={boxW >= boxH ? 48 : 30}
+				height={boxW >= boxH ? 30 : 48}
+				class="smart-bg"
+				aria-hidden="true"
+			></canvas>
+		{/if}
+		<img
+			bind:this={imgElement}
+			class="absolute inset-0 w-full h-full {fit.cover ? 'object-cover' : 'object-contain'}"
+			style="object-position: {fit.x}% {fit.y}%;"
+			src={asset[0]}
+			alt=""
+			onload={() => {
+				natW = imgElement?.naturalWidth ?? 0;
+				natH = imgElement?.naturalHeight ?? 0;
+			}}
+			onerror={() => {
+				console.error('Image failed to load:', asset[0]);
+				onAssetError();
+			}}
+		/>
+	</div>
+{:else}
 <div class="immichframe_image relative place-self-center overflow-hidden">
 	<!-- Container with zoom-effect -->
 	<div
@@ -282,6 +395,7 @@
 		{/if}
 	</div>
 </div>
+{/if}
 <AssetInfo
 	asset={asset[1]}
 	albums={asset[3]}
@@ -293,9 +407,20 @@
 	{showAlbumName}
 	{split}
 />
-<img class="absolute flex w-full h-full z-[-1]" src={thumbhashUrl} alt="data" />
+{#if !smartFit || isVideo}
+	<img class="absolute flex w-full h-full z-[-1]" src={thumbhashUrl} alt="data" />
+{/if}
 
 <style>
+	.smart-bg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		filter: blur(2.5vh);
+		transform: scale(1.08);
+	}
+
 	.zoom {
 		animation: zoom var(--interval) ease-out forwards;
 		transform-origin: var(--originX, center) var(--originY, center);

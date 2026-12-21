@@ -504,8 +504,9 @@
 				{...assetsState}
 				hasBday={!family && assetsState.hasBday}
 				imageFill={$configStore.imageFill}
-				imageZoom={$configStore.imageZoom}
-				imagePan={$configStore.imagePan}
+				imageZoom={!family && $configStore.imageZoom}
+				imagePan={!family && $configStore.imagePan}
+				smartFit={family}
 				bind:this={assetComponent}
 				bind:showInfo={infoVisible}
 				playAudio={$configStore.playAudio}
